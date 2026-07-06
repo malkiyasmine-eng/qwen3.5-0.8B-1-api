@@ -1,0 +1,25 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Pinned dependency matrix for Qwen 3.5 0.8B Vision CPU inference API
+#
+# CRITICAL: transformers must be ≥5.x — the "qwen3_5" model type does not
+# exist in older versions and will fail with KeyError / "unrecognized
+# architecture" if downgraded.
+#
+# torch is installed from the CPU-only index to avoid pulling ~2 GB of CUDA
+# libraries that are useless in this container.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Core ML
+transformers==5.5.1
+accelerate==1.13.0
+pillow
+
+# PyTorch CPU-only — installed via --index-url in the Dockerfile to keep
+# the image lean.  Listed here for completeness but the Dockerfile handles
+# the actual install with the correct index URL.
+# torch
+
+# API server
+fastapi
+uvicorn[standard]
+python-multipart
