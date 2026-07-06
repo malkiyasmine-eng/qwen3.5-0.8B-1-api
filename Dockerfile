@@ -25,7 +25,7 @@ WORKDIR /app
 # --no-cache-dir keeps the image lean.
 # The CPU wheel is ~200-300 MB vs ~2 GB for CUDA.
 RUN pip install --no-cache-dir \
-    torch \
+    torch torchvision \
     --index-url https://download.pytorch.org/whl/cpu
 
 # ── Step 2: Install remaining Python dependencies ──────────────────────────
