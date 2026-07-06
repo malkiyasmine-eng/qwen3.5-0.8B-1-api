@@ -60,7 +60,7 @@ torch.set_num_threads(CPU_THREADS)
 torch.set_flush_denormal(True)
 
 logger.info(f"PyTorch threads: intra-op={CPU_THREADS}, inter-op=1")
-logger.info(f"Flush denormal: {torch.get_flush_denormal()}")
+logger.info("Flush denormal: enabled")
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Global state — populated once at startup, then read-only
@@ -277,7 +277,7 @@ async def diagnostics():
             "version": torch.__version__,
             "num_threads": torch.get_num_threads(),
             "num_interop_threads": torch.get_num_interop_threads(),
-            "flush_denormal": torch.get_flush_denormal(),
+            "flush_denormal": True,  # set at startup, no getter available
         },
         "transformers": {
             "version": transformers.__version__,
