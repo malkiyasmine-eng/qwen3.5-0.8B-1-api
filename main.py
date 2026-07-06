@@ -129,39 +129,34 @@ def load_model():
     # ── Model ────────────────────────────────────────────────────────────
     # • trust_remote_code=True   — required for the custom Gated DeltaNet
     #                               architecture (model_type "qwen3_5").
-    # • dtype=torch.float32      — uniform fp32 avoids mixed-precision
-    #                               overhead on CPU (no bf16 fast path here).
+    # • dtype=torch.bfloat16     — keeps the checkpoint's native bf16
+    #   format instead of upcasting to fp32.  This halves model memory
+    #   (1.6 GB vs 3.2 GB), critical on an 8 GB Codespace where VS Code
+    #   server + Docker overhead leave only ~4 GB free.  The notebook used
+    #   fp32 on Colab (12 GB RAM) but that OOMs here.
     # • attn_implementation="sdpa" — CRITICAL: the checkpoint's config may
     #   specify "flash_attention_2", which needs the CUDA-only flash_attn
     #   package and will raise ImportError on this CPU container.  SDPA is
     #   built into PyTorch ≥2.0 and works on CPU.
     # • low_cpu_mem_usage=True   — loads weights shard-by-shard instead of
-    #   allocating the full model skeleton first, halving peak RAM during
-    #   load (~3.2 GB peak instead of ~6.4 GB).
+    #   allocating the full model skeleton first, reducing peak RAM during
+    #   load.
+    #
+    # NOTE on quantization: int8 quantize_dynamic is incompatible with
+    # bf16 models (the quantized Linear forward expects float32 inputs).
+    # Loading in fp32 + quantizing would work but OOMs on 8 GB Codespaces.
+    # bf16 without quantization is the sweet spot: 1.6 GB resident, no
+    # dtype mismatch, and the 0.8B model is small enough that inference
+    # latency is acceptable without int8.
     model_obj = AutoModelForImageTextToText.from_pretrained(
         MODEL_PATH,
         trust_remote_code=True,
-        dtype=torch.float32,
+        dtype=torch.bfloat16,
         attn_implementation="sdpa",
         low_cpu_mem_usage=True,
     )
     model_obj.eval()
-
-    # ── Dynamic int8 quantization ────────────────────────────────────────
-    # Replaces nn.Linear modules one at a time with quantized equivalents.
-    # Peak RAM ≈ model_size + one layer's int8 copy ≈ 3.5 GB, well within
-    # 8 GB.  After quantization, resident size drops to ~1.6-2 GB (int8 =
-    # 1 byte/param for Linear layers).  Safe because the model is only
-    # used in eval/forward mode — no gradient computation.
-    #
-    # NOTE: The DeprecationWarning about torch.ao.quantization is expected
-    # (it will be removed in PyTorch 2.10 in favour of torchao).  For now
-    # this is the simplest path that works without extra deps.
-    model_obj = torch.ao.quantization.quantize_dynamic(
-        model_obj, {torch.nn.Linear}, dtype=torch.qint8
-    )
-    MODEL_QUANTIZED = True
-    logger.info("Dynamic int8 quantization applied to all Linear layers.")
+    logger.info("Model loaded in bfloat16 (no quantization — bf16 + int8 are incompatible).")
 
     model = model_obj
     MODEL_LOAD_TIME = time.time() - t0
